@@ -2,65 +2,48 @@ import os
 import requests
 import pandas as pd
 
-# OpenAlex Polite Pool: adding an email gives faster, more reliable API access
-OPENALEX_EMAIL = "bridgetariza.adulley@stu.ucc.edu.gh"
-BASE_URL = "https://api.openalex.org/awards"
+# 1. Tell Python to knock on OpenAlex's new "Awards" data door
+URL = "https://api.openalex.org/awards"
 
+# 2. Ask for 50 grants in Health Sciences (Domain 4) using your email
+params = {
+    "filter": "primary_topic.domain.id:4",
+    "per-page": 50,
+    "mailto": "bridgetariza.adulley@stu.ucc.edu.gh",
+}
 
-def fetch_sample_health_grants(per_page: int = 50) -> list[dict]:
-    """Fetch a sample of OpenAlex works that contain award funding metadata."""
-    params = {
-        "filter": "has_grants:true,primary_topic.domain.id:https://openalex.org",
-        "per-page": per_page,
-        "mailto": OPENALEX_EMAIL,
-    }
-    response = requests.get(BASE_URL, params=params, timeout=30)
-    response.raise_for_status()
-    return response.json().get("results", [])
+print("Connecting to OpenAlex Awards database...")
+response = requests.get(URL, params=params, timeout=30)
+response.raise_for_status()
 
+# 3. Unpack the 50 grants OpenAlex sent back
+awards = response.json().get("results", [])
 
-def parse_grant_records(works: list[dict]) -> pd.DataFrame:
-    """Flatten work-level grant metadata into a tabular audit dataset."""
-    rows = []
-    for work in works:
-        work_id = work.get("id")
-        pub_year = work.get("publication_year")
-        primary_topic = (work.get("primary_topic") or {}).get("display_name")
-        countries = [
-            code
-            for auth in work.get("authorships", [])
-            for code in auth.get("countries", [])
-        ]
-        unique_countries = ",".join(sorted(set(countries))) if countries else None
+# 4. Pull out the exact economic & equity details we care about into a table
+rows = []
+for award in awards:
+    funder = award.get("funder") or {}
+    topic = award.get("primary_topic") or {}
+    rows.append({
+        "award_id": award.get("id"),
+        "title": award.get("display_name"),
+        "start_year": award.get("start_year"),
+        "amount": award.get("amount"),
+        "currency": award.get("currency"),
+        "funder_name": funder.get("display_name"),
+        "funder_country": funder.get("country_code"),
+        "health_topic": topic.get("display_name"),
+        "papers_funded": award.get("funded_outputs_count"),
+    })
 
-        for grant in work.get("grants", []):
-            rows.append(
-                {
-                    "work_id": work_id,
-                    "publication_year": pub_year,
-                    "primary_topic": primary_topic,
-                    "funder_id": grant.get("funder"),
-                    "funder_name": grant.get("funder_display_name"),
-                    "award_id": grant.get("award_id"),
-                    "author_countries": unique_countries,
-                }
-            )
-    return pd.DataFrame(rows)
+df = pd.DataFrame(rows)
 
+# 5. Save the table and print a simple health check of the data
+os.makedirs("data/raw", exist_ok=True)
+df.to_csv("data/raw/sample_health_awards.csv", index=False)
 
-def main() -> None:
-    os.makedirs("data/raw", exist_ok=True)
-    print("Fetching sample health research grants from OpenAlex...")
-    works = fetch_sample_health_grants(per_page=50)
-    df = parse_grant_records(works)
-
-    output_file = "data/raw/sample_health_grants.csv"
-    df.to_csv(output_file, index=False)
-
-    print(f"Saved {len(df)} grant records from {len(works)} works to {output_file}")
-    print("\nMissingness Audit Summary (% missing):")
-    print((df.isna().mean() * 100).round(2))
-
-
-if __name__ == "__main__":
-    main()
+print(f"\nSuccess! Downloaded {len(df)} real health research grants.\n")
+print("--- Data Quality Check (% of grants missing each piece of info) ---")
+print((df.isna().mean() * 100).round(1))
+print("\n--- Preview of the First 5 Grants ---")
+print(df[["start_year", "funder_name", "amount", "currency", "health_topic"]].head())
