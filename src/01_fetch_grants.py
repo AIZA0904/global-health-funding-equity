@@ -3,7 +3,7 @@ import requests
 import pandas as pd
 
 # OpenAlex Polite Pool: adding an email gives faster, more reliable API access
-OPENALEX_EMAIL = "your-email@example.com"
+OPENALEX_EMAIL = "bariza.adulley@gmail.com"
 BASE_URL = "https://openalex.org"
 
 
