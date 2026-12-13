@@ -4,11 +4,11 @@ import pandas as pd
 
 # OpenAlex Polite Pool: adding an email gives faster, more reliable API access
 OPENALEX_EMAIL = "bridgetariza.adulley@stu.ucc.edu.gh"
-BASE_URL = "https://openalex.org"
+BASE_URL = "https://api.openalex.org/awards"
 
 
 def fetch_sample_health_grants(per_page: int = 50) -> list[dict]:
-    """Fetch a sample of OpenAlex works that contain grant funding metadata."""
+    """Fetch a sample of OpenAlex works that contain award funding metadata."""
     params = {
         "filter": "has_grants:true,primary_topic.domain.id:https://openalex.org",
         "per-page": per_page,
